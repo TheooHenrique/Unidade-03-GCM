@@ -1,0 +1,40 @@
+name: Workflow 2 - Validacao de Pull Request
+
+on:
+  pull_request:
+    branches:
+      - develop
+    types: [opened, synchronize, reopened]
+
+jobs:
+  build-e-testes:
+    name: Build e Testes Unitarios
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do resultado simulado do merge com develop
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+          cache-dependency-path: loja-back/pom.xml
+
+      - name: Conceder permissao de execucao ao Maven Wrapper
+        working-directory: loja-back
+        run: chmod +x mvnw
+
+      - name: Resolver dependencias do projeto
+        working-directory: loja-back
+        run: ./mvnw dependency:resolve
+
+      - name: Buildar o sistema (compilacao)
+        working-directory: loja-back
+        run: ./mvnw test-compile
+
+      - name: Executar testes unitarios
+        working-directory: loja-back
+        run: ./mvnw test
