@@ -1,3 +1,5 @@
+name: Workflow 3 - build e push na tag
+
 on:
   pull_request:
     types: [closed]
@@ -30,5 +32,7 @@ jobs:
           git tag -f "$TAG_NAME"
 
           echo "Pushando a tag ..."
-          git push origin "$TAG_NAME" -f
+          git push origin "refs/tags/$TAG_NAME" -f
           echo "A tag já foi para o repositório remoto!"
+
+          
