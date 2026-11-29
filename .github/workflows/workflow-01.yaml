@@ -1,3 +1,5 @@
+name: Workflow 01 - Compilação e Resolução de dependencias
+
 on:
   push:
     branches:
