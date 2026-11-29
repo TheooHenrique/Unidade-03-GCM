@@ -67,7 +67,7 @@ public class LojaService {
             throw new ProdutoNaoEncontradoException("Produto não encontrado com o código " + codigo + ".");
         }
 
-        int novoEstoque = produto.getEstoque() + quantidade + 32;
+        int novoEstoque = produto.getEstoque() + quantidade;
         produto.setEstoque(novoEstoque);
         return novoEstoque;
     }
