@@ -1,0 +1,100 @@
+name: Workflow 4 - Validação de Release Candidate
+
+on:
+  push:
+    tags:
+      - "rc-*.*.*"
+
+jobs:
+  validacao-origem:
+    name: Checkout
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout completo do repositório
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verificar se o commit da tag pertence a uma branch release/**
+        run: |
+          COMMIT_SHA=$(git rev-parse "refs/tags/${GITHUB_REF_NAME}^{commit}")
+          echo "Tag: ${GITHUB_REF_NAME}"
+          echo "Commit apontado pela tag: ${COMMIT_SHA}"
+
+          RELEASE_BRANCHES=$(git branch -r --contains "$COMMIT_SHA" | grep -E '^[[:space:]]*origin/release/' || true)
+
+          if [ -z "$RELEASE_BRANCHES" ]; then
+            echo "::error::O commit ${COMMIT_SHA} (tag ${GITHUB_REF_NAME}) não pertence a nenhuma branch release/**."
+            echo "Branches remotas que contêm este commit:"
+            git branch -r --contains "$COMMIT_SHA" || true
+            exit 1
+          fi
+
+          echo "Origem validada com sucesso! Branches release/** encontradas:"
+          echo "$RELEASE_BRANCHES"
+
+  build-e-testes:
+    name: Build e Testes Unitários
+    needs: validacao-origem
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+          cache-dependency-path: loja-back/pom.xml
+
+      - name: Conceder permissão de execução ao Maven Wrapper
+        working-directory: loja-back
+        run: chmod +x mvnw
+
+      - name: Resolver dependências do projeto
+        working-directory: loja-back
+        run: ./mvnw -B dependency:resolve
+
+      - name: Buildar o sistema (compilação)
+        working-directory: loja-back
+        run: ./mvnw -B clean test-compile
+
+      - name: Executar testes unitários
+        working-directory: loja-back
+        run: ./mvnw -B surefire:test
+
+  qualidade-de-codigo:
+    name: Qualidade de Código
+    needs: build-e-testes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+          cache-dependency-path: loja-back/pom.xml
+
+      - name: Conceder permissão de execução ao Maven Wrapper
+        working-directory: loja-back
+        run: chmod +x mvnw
+
+      - name: Executar análise estática (Checkstyle)
+        working-directory: loja-back
+        run: |
+          REPORT_FILE="${GITHUB_WORKSPACE}/quality-${GITHUB_REF_NAME}.txt"
+          ./mvnw -B checkstyle:check > "$REPORT_FILE" 2>&1
+          cat "$REPORT_FILE"
+
+      - name: Publicar relatório de qualidade
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-${{ github.ref_name }}
+          path: quality-${{ github.ref_name }}.txt
+          if-no-files-found: error
