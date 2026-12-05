@@ -5,6 +5,7 @@ import com.theojamilly.gcm.dto.ItemVendaResponse;
 import com.theojamilly.gcm.dto.VendaRequest;
 import com.theojamilly.gcm.dto.VendaResponse;
 import com.theojamilly.gcm.exception.DadosInvalidosException;
+import com.theojamilly.gcm.exception.EstoqueInsuficienteException;
 import com.theojamilly.gcm.exception.ProdutoJaExisteException;
 import com.theojamilly.gcm.exception.ProdutoNaoEncontradoException;
 import com.theojamilly.gcm.model.itemVenda;
@@ -84,6 +85,9 @@ public class LojaService {
         if (produto == null) {
             throw new ProdutoNaoEncontradoException("Produto não encontrado com o código " + codigo + ".");
         }
+        if (produto.getEstoque() < quantidade) {
+            throw new EstoqueInsuficienteException("Estoque insuficiente para o produto " + codigo);
+        }
 
         int novoEstoque = produto.getEstoque() - quantidade;
         produto.setEstoque(novoEstoque);
@@ -119,7 +123,7 @@ public class LojaService {
                 throw new ProdutoNaoEncontradoException("Produto não encontrado com o código " + codigo + ".");
             }
             if (produto.getEstoque() < qtdSolicitada) {
-                throw new DadosInvalidosException("Estoque insuficiente para o produto " + codigo);
+                throw new EstoqueInsuficienteException("Estoque insuficiente para o produto " + codigo);
             }
             produtosValidados.put(codigo, produto);
         }
