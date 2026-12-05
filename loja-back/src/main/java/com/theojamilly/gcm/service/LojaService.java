@@ -8,6 +8,7 @@ import com.theojamilly.gcm.exception.DadosInvalidosException;
 import com.theojamilly.gcm.exception.ProdutoJaExisteException;
 import com.theojamilly.gcm.exception.ProdutoNaoEncontradoException;
 import com.theojamilly.gcm.model.itemVenda;
+import com.theojamilly.gcm.model.TipoProduto;
 
 import com.theojamilly.gcm.model.Produto;
 import org.springframework.stereotype.Service;
@@ -19,26 +20,34 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Service
 public class LojaService {
     
     private final Map<Integer, Produto> produtos = new HashMap<>();
-
+    
+    // Sobrecarga de 2 parâmetros: mantém compatibilidade com os testes antigos
     public Produto cadastrarProduto(Integer codigo, BigDecimal preco) {
-        if (codigo == null || codigo <= 0) {
-	    throw new DadosInvalidosException("O código do produto deve ser um inteiro positivo.");
-	}
-	if (preco == null || preco.compareTo(BigDecimal.ZERO) <= 0) {
-	    throw new DadosInvalidosException("O preço do produto deve ser maior que zero.");
-	}
-	if (produtos.containsKey(codigo)) {
-	    throw new ProdutoJaExisteException("Já existe um produto cadastrado com o código " + codigo + ".");
-	}
+        return cadastrarProduto(codigo, preco, TipoProduto.NORMAL);
+    }
 
-	Produto novoProduto = new Produto(codigo, preco, 0);
-	produtos.put(codigo, novoProduto);
-	return novoProduto;
+    // Método principal de 3 parâmetros: assume NORMAL se 'tipo' vier null
+    public Produto cadastrarProduto(Integer codigo, BigDecimal preco, TipoProduto tipo) {
+        if (codigo == null || codigo <= 0) {
+            throw new DadosInvalidosException("O código do produto deve ser um inteiro positivo.");
+        }
+        if (preco == null || preco.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new DadosInvalidosException("O preço do produto deve ser maior que zero.");
+        }
+        if (produtos.containsKey(codigo)) {
+            throw new ProdutoJaExisteException("Já existe um produto cadastrado com o código " + codigo + ".");
+        }
+
+        TipoProduto tipoDefinido = Objects.requireNonNullElse(tipo, TipoProduto.NORMAL);
+        Produto novoProduto = new Produto(codigo, preco, 0, tipoDefinido);
+        produtos.put(codigo, novoProduto);
+        return novoProduto;
     }
 
     public Integer consultarEstoque(Integer codigo) {
@@ -135,6 +144,12 @@ public class LojaService {
 
             produto.setEstoque(produto.getEstoque() - qtd);
 
+            if (produto.getTipo() == TipoProduto.DESTAQUE) {
+    		int pontosGanhos = qtd / 10; // Ex.: 54 unidades = 5 pontos
+     		int popularidadeAtual = (produto.getPopularidade() == null) ? 10 : produto.getPopularidade();
+    		produto.setPopularidade(popularidadeAtual + pontosGanhos);
+   	    }
+
             BigDecimal subtotal = produto.getPreco()
                     .multiply(BigDecimal.valueOf(qtd))
                     .setScale(2, RoundingMode.HALF_UP);
@@ -151,5 +166,4 @@ public class LojaService {
 
         return new VendaResponse(totalVenda.setScale(2, RoundingMode.HALF_UP), itensResposta);
     }
-
 }
