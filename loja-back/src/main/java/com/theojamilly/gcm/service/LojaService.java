@@ -30,8 +30,8 @@ public class LojaService {
         if (codigo == null || codigo <= 0) {
 	    throw new DadosInvalidosException("O código do produto deve ser um inteiro positivo.");
 	}
-	if (preco == null || preco.compareTo(BigDecimal.ZERO) <= 0) {
-	    throw new DadosInvalidosException("O preço do produto deve ser maior que zero.");
+	if (preco == null || preco.compareTo(BigDecimal.ZERO) < 0) {
+	    throw new DadosInvalidosException("O preço do produto não pode ser negativo.");
 	}
 	if (produtos.containsKey(codigo)) {
 	    throw new ProdutoJaExisteException("Já existe um produto cadastrado com o código " + codigo + ".");

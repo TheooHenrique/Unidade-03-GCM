@@ -50,18 +50,19 @@ class CadastrarProdutoTest {
     }
 
     @Test
-    void deveFalharQuandoPrecoForNuloOuNaoPositivo() {
-        assertThrows(DadosInvalidosException.class, () -> {
-            lojaService.cadastrarProduto(102, null);
-        });
+    void devePermitirCadastrarProdutoComPrecoZero() {
+        Produto produto = lojaService.cadastrarProduto(10, BigDecimal.ZERO);
 
-        assertThrows(DadosInvalidosException.class, () -> {
-            lojaService.cadastrarProduto(102, BigDecimal.ZERO);
-        });
+        assertEquals(10, produto.getCodigo());
+        assertEquals(BigDecimal.ZERO, produto.getPreco());
+        assertEquals(0, produto.getEstoque());
+    }
 
-        assertThrows(DadosInvalidosException.class, () -> {
-            lojaService.cadastrarProduto(102, new BigDecimal("-10.00"));
-        });
+    @Test
+    void deveFalharQuandoPrecoForNuloOuNegativo() {
+        assertThrows(DadosInvalidosException.class, () -> lojaService.cadastrarProduto(10, null));
+        assertThrows(DadosInvalidosException.class, () -> lojaService.cadastrarProduto(10, new BigDecimal("-0.01")));
+        assertThrows(DadosInvalidosException.class, () -> lojaService.cadastrarProduto(10, new BigDecimal("-50.00")));
     }
 
     @Test
