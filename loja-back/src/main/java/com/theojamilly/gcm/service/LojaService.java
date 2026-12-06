@@ -5,6 +5,7 @@ import com.theojamilly.gcm.dto.ItemVendaResponse;
 import com.theojamilly.gcm.dto.VendaRequest;
 import com.theojamilly.gcm.dto.VendaResponse;
 import com.theojamilly.gcm.exception.DadosInvalidosException;
+import com.theojamilly.gcm.exception.EstoqueInsuficienteException;
 import com.theojamilly.gcm.exception.ProdutoJaExisteException;
 import com.theojamilly.gcm.exception.ProdutoNaoEncontradoException;
 import com.theojamilly.gcm.model.itemVenda;
@@ -37,8 +38,8 @@ public class LojaService {
         if (codigo == null || codigo <= 0) {
             throw new DadosInvalidosException("O código do produto deve ser um inteiro positivo.");
         }
-        if (preco == null || preco.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new DadosInvalidosException("O preço do produto deve ser maior que zero.");
+        if (preco == null || preco.compareTo(BigDecimal.ZERO) < 0) {
+            throw new DadosInvalidosException("O preço do produto não pode ser negativo.");
         }
         if (produtos.containsKey(codigo)) {
             throw new ProdutoJaExisteException("Já existe um produto cadastrado com o código " + codigo + ".");
@@ -93,6 +94,9 @@ public class LojaService {
         if (produto == null) {
             throw new ProdutoNaoEncontradoException("Produto não encontrado com o código " + codigo + ".");
         }
+        if (produto.getEstoque() < quantidade) {
+            throw new EstoqueInsuficienteException("Estoque insuficiente para o produto " + codigo);
+        }
 
         int novoEstoque = produto.getEstoque() - quantidade;
         produto.setEstoque(novoEstoque);
@@ -128,7 +132,7 @@ public class LojaService {
                 throw new ProdutoNaoEncontradoException("Produto não encontrado com o código " + codigo + ".");
             }
             if (produto.getEstoque() < qtdSolicitada) {
-                throw new DadosInvalidosException("Estoque insuficiente para o produto " + codigo);
+                throw new EstoqueInsuficienteException("Estoque insuficiente para o produto " + codigo);
             }
             produtosValidados.put(codigo, produto);
         }

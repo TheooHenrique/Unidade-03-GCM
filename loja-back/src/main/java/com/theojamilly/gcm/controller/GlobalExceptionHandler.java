@@ -1,6 +1,7 @@
 package com.theojamilly.gcm.controller;
 
 import com.theojamilly.gcm.exception.DadosInvalidosException;
+import com.theojamilly.gcm.exception.EstoqueInsuficienteException;
 import com.theojamilly.gcm.exception.ProdutoJaExisteException;
 import com.theojamilly.gcm.exception.ProdutoNaoEncontradoException;
 import org.springframework.http.HttpStatus;
@@ -31,8 +32,11 @@ public class GlobalExceptionHandler {
                 .body(Map.of("erro", ex.getMessage()));
     }
 
-    @ExceptionHandler(ProdutoJaExisteException.class)
-    public ResponseEntity handleConflict(ProdutoJaExisteException ex) {
+    @ExceptionHandler({
+        ProdutoJaExisteException.class,
+        EstoqueInsuficienteException.class
+    })
+    public ResponseEntity handleConflict(RuntimeException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("erro", ex.getMessage()));
     }

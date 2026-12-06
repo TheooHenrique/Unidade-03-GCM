@@ -3,8 +3,9 @@ package com.theojamilly.gcm.service;
 import com.theojamilly.gcm.dto.ItemVendaRequest;
 import com.theojamilly.gcm.dto.VendaRequest;
 import com.theojamilly.gcm.dto.VendaResponse;
-import com.theojamilly.gcm.exception.DadosInvalidosException;
+import com.theojamilly.gcm.exception.EstoqueInsuficienteException;
 import com.theojamilly.gcm.exception.ProdutoNaoEncontradoException;
+import com.theojamilly.gcm.exception.DadosInvalidosException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -74,11 +75,34 @@ class RealizarVendaTest {
                 new ItemVendaRequest(302, 5) // Estoque insuficiente (só tem 2)
         ));
 
-        assertThrows(DadosInvalidosException.class, () -> {
+        EstoqueInsuficienteException ex = assertThrows(EstoqueInsuficienteException.class, () -> {
             lojaService.realizarVenda(request);
         });
 
+        assertEquals("Estoque insuficiente para o produto 302", ex.getMessage());
         assertEquals(10, lojaService.consultarEstoque(301));
         assertEquals(2, lojaService.consultarEstoque(302));
+    }
+
+    @Test
+    void deveFalharENaoAlterarEstoqueQuandoQuantidadeNaVendaForZeroOuNegativa() {
+        lojaService.cadastrarProduto(1, new BigDecimal("50.00"));
+        lojaService.cadastrarProduto(2, new BigDecimal("30.00"));
+        lojaService.entradaEstoque(1, 10);
+        lojaService.entradaEstoque(2, 10);
+
+        VendaRequest vendaComZero = new VendaRequest(List.of(
+                new ItemVendaRequest(1, 2),
+                new ItemVendaRequest(2, 0)
+        ));
+        assertThrows(DadosInvalidosException.class, () -> lojaService.realizarVenda(vendaComZero));
+        assertEquals(10, lojaService.consultarEstoque(1));
+        assertEquals(10, lojaService.consultarEstoque(2));
+
+        VendaRequest vendaComNegativo = new VendaRequest(List.of(
+                new ItemVendaRequest(1, -3)
+        ));
+        assertThrows(DadosInvalidosException.class, () -> lojaService.realizarVenda(vendaComNegativo));
+        assertEquals(10, lojaService.consultarEstoque(1));
     }
 }

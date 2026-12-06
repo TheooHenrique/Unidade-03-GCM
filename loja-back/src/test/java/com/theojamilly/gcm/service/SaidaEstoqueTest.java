@@ -1,6 +1,7 @@
 package com.theojamilly.gcm.service;
 
 import com.theojamilly.gcm.exception.DadosInvalidosException;
+import com.theojamilly.gcm.exception.EstoqueInsuficienteException;
 import com.theojamilly.gcm.exception.ProdutoNaoEncontradoException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,14 +38,27 @@ class SaidaEstoqueTest {
     }
 
     @Test
-    void devePermitirSaidaMaiorQueEstoqueEDeixarSaldoNegativo() {
+    void deveLancarExcecaoENaoAlterarEstoqueQuandoSaidaForMaiorQueEstoque() {
         lojaService.cadastrarProduto(202, new BigDecimal("35.00"));
         lojaService.entradaEstoque(202, 10);
 
-        Integer novoEstoque = lojaService.saidaEstoque(202, 15);
+        EstoqueInsuficienteException ex = assertThrows(EstoqueInsuficienteException.class, () -> {
+            lojaService.saidaEstoque(202, 15);
+        });
 
-        assertEquals(-5, novoEstoque);
-        assertEquals(-5, lojaService.consultarEstoque(202));
+        assertEquals("Estoque insuficiente para o produto 202", ex.getMessage());
+        assertEquals(10, lojaService.consultarEstoque(202));
+    }
+
+    @Test
+    void devePermitirSaidaIgualAoEstoqueAtualDeixandoSaldoZero() {
+        lojaService.cadastrarProduto(204, new BigDecimal("25.00"));
+        lojaService.entradaEstoque(204, 10);
+
+        Integer novoEstoque = lojaService.saidaEstoque(204, 10);
+
+        assertEquals(0, novoEstoque);
+        assertEquals(0, lojaService.consultarEstoque(204));
     }
 
     @Test
