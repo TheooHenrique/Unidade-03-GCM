@@ -166,4 +166,26 @@ public class LojaService {
 
         return new VendaResponse(totalVenda.setScale(2, RoundingMode.HALF_UP), itensResposta);
     }
+
+    public List<Produto> reajustarProdutosImportados(BigDecimal taxa) {
+        if (taxa == null || taxa.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new DadosInvalidosException("A taxa de reajuste deve ser maior que zero.");
+        }
+
+        BigDecimal fator = BigDecimal.ONE.add(
+                taxa.divide(BigDecimal.valueOf(100), 10, RoundingMode.HALF_UP)
+        );
+
+        List<Produto> importadosAtualizados = new ArrayList<>();
+        for (Produto produto : produtos.values()) {
+            if (produto.getTipo() == TipoProduto.IMPORTADO) {
+                BigDecimal novoPreco = produto.getPreco()
+                        .multiply(fator)
+                        .setScale(2, RoundingMode.HALF_UP);
+                produto.setPreco(novoPreco);
+                importadosAtualizados.add(produto);
+            }
+        }
+        return importadosAtualizados;
+    }
 }

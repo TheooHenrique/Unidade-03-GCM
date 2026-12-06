@@ -30,12 +30,12 @@ public class LivrariaCli {
             scanner.nextLine();
 
             switch (opcao) {
+		case 1 -> opcaoCadastrarLivro();
+		case 2 -> opcaoConsultarEstoque();
                 case 3 -> opcaoEntradaEstoque();
-                case 2 -> opcaoConsultarEstoque();
-                case 1 -> opcaoCadastrarLivro();
                 case 4 -> opcaoSaidaEstoque();
                 case 5 -> opcaoRealizarVenda();
-	 	case 6 -> opcaoReajustarImportados();
+		case 6 -> opcaoReajustarImportados();
                 case 0 -> System.out.println("Encerrando aplicação...");
                 default -> System.out.println("Opção inválida. Tente novamente.");
             }
