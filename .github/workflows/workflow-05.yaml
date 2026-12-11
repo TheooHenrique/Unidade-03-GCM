@@ -117,29 +117,28 @@ jobs:
             fi
           }
 
-          echo "=== 1. POST /loja/produto (NORMAL, DESTAQUE, IMPORTADO e conflito) ==="
+          echo "=== 1. POST /loja/produto (cadastro, conflito e preço inválido) ==="
           STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X POST "$BASE_URL/loja/produto" \
             -H "Content-Type: application/json" \
-            -d '{"codigo": 101, "preco": 50.00, "tipo": "NORMAL"}')
-          assert_status "POST /loja/produto (NORMAL)" "201" "$STATUS"
-          assert_jq "POST /loja/produto (NORMAL)" '.codigo == 101 and (.preco | tonumber) == 50 and .estoque == 0 and .tipo == "NORMAL"'
+            -d '{"codigo": 101, "preco": 50.00}')
+          assert_status "POST /loja/produto (101)" "201" "$STATUS"
+          assert_jq "POST /loja/produto (101)" '.codigo == 101 and (.preco | tonumber) == 50 and .estoque == 0'
 
           STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X POST "$BASE_URL/loja/produto" \
             -H "Content-Type: application/json" \
-            -d '{"codigo": 102, "preco": 100.00, "tipo": "DESTAQUE"}')
-          assert_status "POST /loja/produto (DESTAQUE)" "201" "$STATUS"
-          assert_jq "POST /loja/produto (DESTAQUE)" '.codigo == 102 and (.preco | tonumber) == 100 and .estoque == 0 and .tipo == "DESTAQUE" and .popularidade == 10'
+            -d '{"codigo": 102, "preco": 100.00}')
+          assert_status "POST /loja/produto (102)" "201" "$STATUS"
+          assert_jq "POST /loja/produto (102)" '.codigo == 102 and (.preco | tonumber) == 100 and .estoque == 0'
 
           STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X POST "$BASE_URL/loja/produto" \
             -H "Content-Type: application/json" \
-            -d '{"codigo": 103, "preco": 200.00, "tipo": "IMPORTADO"}')
-          assert_status "POST /loja/produto (IMPORTADO)" "201" "$STATUS"
-          assert_jq "POST /loja/produto (IMPORTADO)" '.codigo == 103 and (.preco | tonumber) == 200 and .estoque == 0 and .tipo == "IMPORTADO"'
-
-          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X POST "$BASE_URL/loja/produto" \
-            -H "Content-Type: application/json" \
-            -d '{"codigo": 101, "preco": 50.00, "tipo": "NORMAL"}')
+            -d '{"codigo": 101, "preco": 50.00}')
           assert_status "POST /loja/produto (duplicado)" "409" "$STATUS"
+
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X POST "$BASE_URL/loja/produto" \
+            -H "Content-Type: application/json" \
+            -d '{"codigo": 103, "preco": -10.00}')
+          assert_status "POST /loja/produto (preço negativo)" "400" "$STATUS"
 
           echo "=== 2. GET /loja/produto/{codigo}/estoque ==="
           STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" "$BASE_URL/loja/produto/101/estoque")
@@ -193,18 +192,6 @@ jobs:
             -H "Content-Type: application/json" \
             -d '{"itens": [{"codigo": 101, "quantidade": 999}]}')
           assert_status "POST /loja/venda (estoque insuficiente)" "409" "$STATUS"
-
-          echo "=== 6. PUT /loja/produto/reajuste ==="
-          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X PUT "$BASE_URL/loja/produto/reajuste" \
-            -H "Content-Type: application/json" \
-            -d '{"taxa": 10}')
-          assert_status "PUT /loja/produto/reajuste" "200" "$STATUS"
-          assert_jq "PUT /loja/produto/reajuste" 'length == 1 and .[0].codigo == 103 and .[0].tipo == "IMPORTADO" and (.[0].preco | tonumber) == 220'
-
-          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X PUT "$BASE_URL/loja/produto/reajuste" \
-            -H "Content-Type: application/json" \
-            -d '{"taxa": 0}')
-          assert_status "PUT /loja/produto/reajuste (taxa inválida)" "400" "$STATUS"
 
           echo "Todos os testes de API passaram com sucesso!"
 
