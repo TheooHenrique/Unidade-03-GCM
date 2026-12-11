@@ -1,0 +1,77 @@
+name: Workflow 6 - Marcação da Release
+
+on:
+  pull_request:
+    types: [closed]
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  marcar-release:
+    name: Criar e Publicar Tag de Release
+    if: >-
+      github.event.pull_request.merged == true &&
+      (startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'hotfix/'))
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do commit de merge
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Calcular, criar e publicar tag rel-X.Y.Z
+        env:
+          HEAD_BRANCH: ${{ github.head_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+
+          echo "Branch de origem (head): ${HEAD_BRANCH}"
+          echo "Commit resultante do merge: $(git rev-parse HEAD)"
+
+          # Encontra a tag e substitui pela nova
+          LATEST_VERSION=$(
+            git tag -l 'rel-*' \
+              | grep -E '^rel-[0-9]+\.[0-9]+\.[0-9]+$' \
+              | sed 's/^rel-//' \
+              | sort -t. -k1,1n -k2,2n -k3,3n \
+              | tail -n 1 \
+              || true
+          )
+
+          if [[ -z "$LATEST_VERSION" ]]; then
+            echo "Nenhuma tag rel-* encontrada. Usando versão inicial."
+            NEW_TAG="rel-1.0.0"
+          else
+            echo "Maior tag rel-* encontrada: rel-${LATEST_VERSION}"
+            IFS='.' read -r MAJOR MINOR PATCH <<< "$LATEST_VERSION"
+            MAJOR=$((10#$MAJOR))
+            MINOR=$((10#$MINOR))
+            PATCH=$((10#$PATCH))
+
+            # Só agora eu to incrementando a versão, LATEST_VERSION era a variável com a maior tag até agora
+            if [[ "$HEAD_BRANCH" == release/* ]]; then
+              NEW_TAG="rel-${MAJOR}.$((MINOR + 1)).0"
+            elif [[ "$HEAD_BRANCH" == hotfix/* ]]; then
+              NEW_TAG="rel-${MAJOR}.${MINOR}.$((PATCH + 1))"
+            else
+              echo "::error::Branch de origem não suportada: '${HEAD_BRANCH}'. Esperado 'release/*' ou 'hotfix/*'."
+              exit 1
+            fi
+          fi
+
+          echo "Gerando tag: ${NEW_TAG} no commit $(git rev-parse HEAD)"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git tag -a "$NEW_TAG" -m "Release ${NEW_TAG} (PR #${PR_NUMBER} - ${HEAD_BRANCH})"
+          git push origin "refs/tags/${NEW_TAG}"
+
+          echo "Tag ${NEW_TAG} criada e publicada com sucesso!"
