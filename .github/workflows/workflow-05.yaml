@@ -1,0 +1,218 @@
+name: Workflow 5 - Validação para Produção
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+
+jobs:
+  validacao-origem:
+    name: Validação de Origem
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validacao da branch de origem
+        run: |
+          HEAD_BRANCH="${GITHUB_HEAD_REF}"
+          echo "Branch de origem (head): ${HEAD_BRANCH}"
+          echo "Branch de destino (base): ${GITHUB_BASE_REF}"
+
+          if [[ ! "$HEAD_BRANCH" =~ ^(release|hotfix)/.+ ]]; then
+            echo "::error::Pull Request rejeitado! A branch de origem '${HEAD_BRANCH}' não é permitida para merge na main. Apenas branches 'release/*' ou 'hotfix/*' são aceitas."
+            exit 1
+          fi
+
+          echo "Origem validada com sucesso! Branch permitida: ${HEAD_BRANCH}"
+
+  build-e-testes:
+    name: Build e Testes Unitários
+    needs: validacao-origem
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: 'maven'
+          cache-dependency-path: loja-back/pom.xml
+
+      - name: Conceder permissão de execução ao Maven Wrapper
+        working-directory: loja-back
+        run: chmod +x mvnw
+
+      - name: Resolver dependências do projeto
+        working-directory: loja-back
+        run: ./mvnw -B dependency:resolve
+
+      - name: Buildar o sistema (compilação)
+        working-directory: loja-back
+        run: ./mvnw -B clean test-compile
+
+      - name: Executar testes unitários
+        working-directory: loja-back
+        run: ./mvnw -B surefire:test
+
+  build-docker-e-testes-api:
+    name: Build Docker e Testes de API
+    needs: build-e-testes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Construir imagem Docker do loja-back
+        run: docker build -t loja-back:ci ./loja-back
+
+      - name: Iniciar container da API na porta 8080
+        run: |
+          docker run -d --name loja-back-ci -p 8080:8080 loja-back:ci
+
+          echo "Aguardando API ficar disponível na porta 8080..."
+          READY=false
+          for i in $(seq 1 30); do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/loja/produto/999999/estoque || true)
+            if [ "$STATUS" = "404" ]; then
+              echo "API pronta para receber requisições!"
+              READY=true
+              break
+            fi
+            echo "Tentativa $i/30 - HTTP $STATUS (aguardando...)"
+            sleep 2
+          done
+
+          if [ "$READY" != "true" ]; then
+            echo "::error::A API não respondeu dentro do tempo limite."
+            docker logs loja-back-ci || true
+            exit 1
+          fi
+
+      - name: Executar testes de API em todos os endpoints do LojaController
+        run: |
+          set -euo pipefail
+
+          BASE_URL="http://localhost:8080"
+          BODY_FILE="$(mktemp)"
+          trap 'rm -f "$BODY_FILE"' EXIT
+
+          assert_status() {
+            local test_name="$1"
+            local expected="$2"
+            local actual="$3"
+            if [ "$actual" != "$expected" ]; then
+              echo "::error::[$test_name] HTTP esperado: $expected, obtido: $actual. Resposta: $(cat "$BODY_FILE")"
+              exit 1
+            fi
+          }
+
+          assert_jq() {
+            local test_name="$1"
+            local expr="$2"
+            if ! jq -e "$expr" "$BODY_FILE" > /dev/null; then
+              echo "::error::[$test_name] Falha na validação JSON ('$expr'). Resposta: $(cat "$BODY_FILE")"
+              exit 1
+            fi
+          }
+
+          echo "=== 1. POST /loja/produto (NORMAL, DESTAQUE, IMPORTADO e conflito) ==="
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X POST "$BASE_URL/loja/produto" \
+            -H "Content-Type: application/json" \
+            -d '{"codigo": 101, "preco": 50.00, "tipo": "NORMAL"}')
+          assert_status "POST /loja/produto (NORMAL)" "201" "$STATUS"
+          assert_jq "POST /loja/produto (NORMAL)" '.codigo == 101 and (.preco | tonumber) == 50 and .estoque == 0 and .tipo == "NORMAL"'
+
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X POST "$BASE_URL/loja/produto" \
+            -H "Content-Type: application/json" \
+            -d '{"codigo": 102, "preco": 100.00, "tipo": "DESTAQUE"}')
+          assert_status "POST /loja/produto (DESTAQUE)" "201" "$STATUS"
+          assert_jq "POST /loja/produto (DESTAQUE)" '.codigo == 102 and (.preco | tonumber) == 100 and .estoque == 0 and .tipo == "DESTAQUE" and .popularidade == 10'
+
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X POST "$BASE_URL/loja/produto" \
+            -H "Content-Type: application/json" \
+            -d '{"codigo": 103, "preco": 200.00, "tipo": "IMPORTADO"}')
+          assert_status "POST /loja/produto (IMPORTADO)" "201" "$STATUS"
+          assert_jq "POST /loja/produto (IMPORTADO)" '.codigo == 103 and (.preco | tonumber) == 200 and .estoque == 0 and .tipo == "IMPORTADO"'
+
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X POST "$BASE_URL/loja/produto" \
+            -H "Content-Type: application/json" \
+            -d '{"codigo": 101, "preco": 50.00, "tipo": "NORMAL"}')
+          assert_status "POST /loja/produto (duplicado)" "409" "$STATUS"
+
+          echo "=== 2. GET /loja/produto/{codigo}/estoque ==="
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" "$BASE_URL/loja/produto/101/estoque")
+          assert_status "GET /loja/produto/101/estoque" "200" "$STATUS"
+          assert_jq "GET /loja/produto/101/estoque" '.codigo == 101 and .estoque == 0'
+
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" "$BASE_URL/loja/produto/999/estoque")
+          assert_status "GET /loja/produto/999/estoque (inexistente)" "404" "$STATUS"
+
+          echo "=== 3. PUT /loja/produto/{codigo}/entrada ==="
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X PUT "$BASE_URL/loja/produto/101/entrada" \
+            -H "Content-Type: application/json" \
+            -d '{"quantidade": 20}')
+          assert_status "PUT /loja/produto/101/entrada" "200" "$STATUS"
+          assert_jq "PUT /loja/produto/101/entrada" '.codigo == 101 and .estoque == 20'
+
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X PUT "$BASE_URL/loja/produto/102/entrada" \
+            -H "Content-Type: application/json" \
+            -d '{"quantidade": 15}')
+          assert_status "PUT /loja/produto/102/entrada" "200" "$STATUS"
+          assert_jq "PUT /loja/produto/102/entrada" '.codigo == 102 and .estoque == 15'
+
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" "$BASE_URL/loja/produto/101/estoque")
+          assert_status "GET /loja/produto/101/estoque após entrada" "200" "$STATUS"
+          assert_jq "GET /loja/produto/101/estoque após entrada" '.codigo == 101 and .estoque == 20'
+
+          echo "=== 4. PUT /loja/produto/{codigo}/saida ==="
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X PUT "$BASE_URL/loja/produto/101/saida" \
+            -H "Content-Type: application/json" \
+            -d '{"quantidade": 5}')
+          assert_status "PUT /loja/produto/101/saida" "200" "$STATUS"
+          assert_jq "PUT /loja/produto/101/saida" '.codigo == 101 and .estoque == 15'
+
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X PUT "$BASE_URL/loja/produto/101/saida" \
+            -H "Content-Type: application/json" \
+            -d '{"quantidade": 999}')
+          assert_status "PUT /loja/produto/101/saida (estoque insuficiente)" "409" "$STATUS"
+
+          echo "=== 5. POST /loja/venda ==="
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X POST "$BASE_URL/loja/venda" \
+            -H "Content-Type: application/json" \
+            -d '{"itens": [{"codigo": 101, "quantidade": 2}, {"codigo": 102, "quantidade": 1}]}')
+          assert_status "POST /loja/venda" "201" "$STATUS"
+          assert_jq "POST /loja/venda" '(.total | tonumber) == 200 and (.itens | length) == 2 and .itens[0].codigo == 101 and .itens[0].quantidade == 2 and (.itens[0].subtotal | tonumber) == 100 and .itens[0].estoque == 13 and .itens[1].codigo == 102 and .itens[1].quantidade == 1 and (.itens[1].subtotal | tonumber) == 100 and .itens[1].estoque == 14'
+
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" "$BASE_URL/loja/produto/101/estoque")
+          assert_status "GET /loja/produto/101/estoque após venda" "200" "$STATUS"
+          assert_jq "GET /loja/produto/101/estoque após venda" '.codigo == 101 and .estoque == 13'
+
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X POST "$BASE_URL/loja/venda" \
+            -H "Content-Type: application/json" \
+            -d '{"itens": [{"codigo": 101, "quantidade": 999}]}')
+          assert_status "POST /loja/venda (estoque insuficiente)" "409" "$STATUS"
+
+          echo "=== 6. PUT /loja/produto/reajuste ==="
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X PUT "$BASE_URL/loja/produto/reajuste" \
+            -H "Content-Type: application/json" \
+            -d '{"taxa": 10}')
+          assert_status "PUT /loja/produto/reajuste" "200" "$STATUS"
+          assert_jq "PUT /loja/produto/reajuste" 'length == 1 and .[0].codigo == 103 and .[0].tipo == "IMPORTADO" and (.[0].preco | tonumber) == 220'
+
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X PUT "$BASE_URL/loja/produto/reajuste" \
+            -H "Content-Type: application/json" \
+            -d '{"taxa": 0}')
+          assert_status "PUT /loja/produto/reajuste (taxa inválida)" "400" "$STATUS"
+
+          echo "Todos os testes de API passaram com sucesso!"
+
+      - name: Exibir logs do container em caso de falha
+        if: failure()
+        run: docker logs loja-back-ci || true
+
+      - name: Encerrar e remover container de teste
+        if: always()
+        run: docker rm -f loja-back-ci || true
+
