@@ -8,6 +8,7 @@ import com.theojamilly.gcm.dto.VendaRequest;
 import com.theojamilly.gcm.dto.VendaResponse;
 import com.theojamilly.gcm.dto.SaidaEstoqueRequest;
 import com.theojamilly.gcm.dto.SaidaEstoqueResponse;
+import com.theojamilly.gcm.dto.ReajusteRequest;
 
 import com.theojamilly.gcm.exception.DadosInvalidosException;
 import com.theojamilly.gcm.service.LojaService;
@@ -35,6 +36,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import lombok.AllArgsConstructor;
+import java.util.List;
 
 @AllArgsConstructor
 @RestController 
@@ -47,7 +49,7 @@ public class LojaController {
 	if (request == null) {
 	    throw new DadosInvalidosException("Corpo da requisição ausente.");
 	}
-	Produto criado = lojaService.cadastrarProduto(request.codigo(), request.preco());
+	Produto criado = lojaService.cadastrarProduto(request.codigo(), request.preco(), request.tipo());
 	return ResponseEntity.status(HttpStatus.CREATED).body(criado);
     }
 
@@ -86,6 +88,14 @@ public class LojaController {
         }
         Integer novoEstoque = lojaService.saidaEstoque(codigo, request.quantidade());
         return ResponseEntity.ok(new SaidaEstoqueResponse(codigo, novoEstoque));
-        
+    }
+
+    @PutMapping("/produto/reajuste")
+    public ResponseEntity<List<Produto>> reajustarProdutosImportados(@RequestBody ReajusteRequest request) {
+        if (request == null) {
+            throw new DadosInvalidosException("Corpo da requisição ausente.");
+        }
+        List<Produto> atualizados = lojaService.reajustarProdutosImportados(request.taxa());
+        return ResponseEntity.ok(atualizados);
     }
 }
