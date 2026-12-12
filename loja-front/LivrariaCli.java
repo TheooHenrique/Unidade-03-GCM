@@ -30,12 +30,11 @@ public class LivrariaCli {
             scanner.nextLine();
 
             switch (opcao) {
-		case 1 -> opcaoCadastrarLivro();
-		case 2 -> opcaoConsultarEstoque();
                 case 3 -> opcaoEntradaEstoque();
+                case 2 -> opcaoConsultarEstoque();
+                case 1 -> opcaoCadastrarLivro();
                 case 4 -> opcaoSaidaEstoque();
                 case 5 -> opcaoRealizarVenda();
-		case 6 -> opcaoReajustarImportados();
                 case 0 -> System.out.println("Encerrando aplicação...");
                 default -> System.out.println("Opção inválida. Tente novamente.");
             }
@@ -51,7 +50,6 @@ public class LivrariaCli {
         System.out.println("3 - Entrada de Estoque");
         System.out.println("4 - Saída de Estoque");
         System.out.println("5 - Realizar Venda");
-        System.out.println("6 - Reajustar Preço (Produtos Importados)");
         System.out.println("0 - Sair");
         System.out.print("Escolha uma opção: ");
     }
@@ -109,12 +107,8 @@ public class LivrariaCli {
             System.out.print("Preço do livro (ex: 59.90): ");
             String precoStr = scanner.nextLine().trim().replace(",", ".");
             BigDecimal preco = new BigDecimal(precoStr);
-            System.out.print("Tipo do livro [NORMAL / DESTAQUE / IMPORTADO] (Enter para NORMAL): ");
-	    String tipoStr = scanner.nextLine().trim().toUpperCase();
 
-	    String json = tipoStr.isEmpty()
-       		    ? String.format(Locale.US, "{\"codigo\": %d, \"preco\": %.2f}", codigo, preco)
-        	    : String.format(Locale.US, "{\"codigo\": %d, \"preco\": %.2f, \"tipo\": \"%s\"}", codigo, preco, tipoStr);
+            String json = String.format(Locale.US, "{\"codigo\": %d, \"preco\": %.2f}", codigo, preco);
 
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(BASE_URL + "/produto"))
@@ -132,7 +126,7 @@ public class LivrariaCli {
         }
     }
 
-    private static void opcaoRealizarVenda() {
+private static void opcaoRealizarVenda() {
         try {
             List<String> itensJson = new ArrayList<>();
 
@@ -191,30 +185,6 @@ public class LivrariaCli {
             System.out.println("Resposta: " + response.body());
         } catch (NumberFormatException e) {
             System.out.println("Erro: Digite valores numéricos inteiros válidos.");
-        } catch (Exception e) {
-            System.out.println("Erro ao comunicar com a API: " + e.getMessage());
-        }
-    }
-
-    private static void opcaoReajustarImportados() {
-        try {
-            System.out.print("Taxa percentual de reajuste (ex: 10.5): ");
-            String taxaStr = scanner.nextLine().trim().replace(",", ".");
-            BigDecimal taxa = new BigDecimal(taxaStr);
-
-            String json = String.format(Locale.US, "{\"taxa\": %s}", taxa.toPlainString());
-
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(BASE_URL + "/produto/reajuste"))
-                    .header("Content-Type", "application/json")
-                    .PUT(HttpRequest.BodyPublishers.ofString(json))
-                    .build();
-
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-            System.out.println("Status HTTP: " + response.statusCode());
-            System.out.println("Resposta: " + response.body());
-        } catch (NumberFormatException e) {
-            System.out.println("Erro: Digite uma taxa numérica válida.");
         } catch (Exception e) {
             System.out.println("Erro ao comunicar com a API: " + e.getMessage());
         }
