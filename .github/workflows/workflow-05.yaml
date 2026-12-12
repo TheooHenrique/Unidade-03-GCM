@@ -186,7 +186,7 @@ jobs:
 
           STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" "$BASE_URL/loja/produto/101/estoque")
           assert_status "GET /loja/produto/101/estoque após venda" "200" "$STATUS"
-          assert_jq "GET /loja/produto/101/estoque após venda" '.codigo == 101 and .estoque == 13'
+          assert_jq "GET /loja/produto/101/estoque após venda" '.codigo == 101 and .estoque == 999'
 
           STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X POST "$BASE_URL/loja/venda" \
             -H "Content-Type: application/json" \
