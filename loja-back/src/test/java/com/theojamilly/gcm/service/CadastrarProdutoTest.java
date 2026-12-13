@@ -3,6 +3,7 @@ package com.theojamilly.gcm.service;
 import com.theojamilly.gcm.exception.DadosInvalidosException;
 import com.theojamilly.gcm.exception.ProdutoJaExisteException;
 import com.theojamilly.gcm.model.Produto;
+import com.theojamilly.gcm.model.TipoProduto;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -71,6 +72,32 @@ class CadastrarProdutoTest {
 
         assertThrows(ProdutoJaExisteException.class, () -> {
             lojaService.cadastrarProduto(103, new BigDecimal("45.00"));
+        });
+    }
+
+    @Test
+    void deveCadastrarProdutoComEstoqueInicialInformado() {
+        Produto produto = lojaService.cadastrarProduto(123, new BigDecimal("59.90"), TipoProduto.NORMAL, 20);
+
+        assertEquals(123, produto.getCodigo());
+        assertEquals(new BigDecimal("59.90"), produto.getPreco());
+        assertEquals(TipoProduto.NORMAL, produto.getTipo());
+        assertEquals(20, produto.getEstoque());
+        assertEquals(20, lojaService.consultarEstoque(123));
+    }
+
+    @Test
+    void deveAssumirEstoqueZeroQuandoEstoqueNaoForInformado() {
+        Produto produto = lojaService.cadastrarProduto(124, new BigDecimal("45.00"), TipoProduto.NORMAL, null);
+
+        assertEquals(0, produto.getEstoque());
+        assertEquals(0, lojaService.consultarEstoque(124));
+    }
+
+    @Test
+    void deveRejeitarEstoqueInicialNegativo() {
+        assertThrows(DadosInvalidosException.class, () -> {
+            lojaService.cadastrarProduto(125, new BigDecimal("30.00"), TipoProduto.NORMAL, -1);
         });
     }
 }

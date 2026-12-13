@@ -141,6 +141,17 @@ jobs:
             -d '{"codigo": 101, "preco": 50.00, "tipo": "NORMAL"}')
           assert_status "POST /loja/produto (duplicado)" "409" "$STATUS"
 
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X POST "$BASE_URL/loja/produto" \
+            -H "Content-Type: application/json" \
+            -d '{"codigo": 104, "preco": 59.90, "tipo": "NORMAL", "estoque": 20}')
+          assert_status "POST /loja/produto (com estoque inicial 20)" "201" "$STATUS"
+          assert_jq "POST /loja/produto (com estoque inicial 20)" '.codigo == 104 and (.preco | tonumber) == 59.9 and .estoque == 20'
+
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X POST "$BASE_URL/loja/produto" \
+            -H "Content-Type: application/json" \
+            -d '{"codigo": 105, "preco": 59.90, "estoque": -5}')
+          assert_status "POST /loja/produto (estoque inicial negativo)" "400" "$STATUS"
+
           echo "=== 2. GET /loja/produto/{codigo}/estoque ==="
           STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" "$BASE_URL/loja/produto/101/estoque")
           assert_status "GET /loja/produto/101/estoque" "200" "$STATUS"
