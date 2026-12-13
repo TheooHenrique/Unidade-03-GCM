@@ -124,8 +124,8 @@ public class LojaService {
         // 1. Agrupa quantidades por código (caso o mesmo livro apareça 2x no JSON) e valida entradas
         Map<Integer, Integer> quantidadesPorCodigo = new LinkedHashMap<>();
         for (ItemVendaRequest item : request.itens()) {
-            if (item == null || item.codigo() == null || item.quantidade() == null || item.quantidade() <= 0) {
-                throw new DadosInvalidosException("Item inválido: código obrigatório e quantidade deve ser maior que zero.");
+            if (item == null || item.codigo() == null || item.codigo() <= 0 || item.quantidade() == null || item.quantidade() <= 0) {
+                throw new DadosInvalidosException("Item inválido: código positivo obrigatório e quantidade deve ser maior que zero.");
             }
             quantidadesPorCodigo.merge(item.codigo(), item.quantidade(), Integer::sum);
         }
