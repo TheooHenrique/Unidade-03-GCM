@@ -105,4 +105,22 @@ class RealizarVendaTest {
         assertThrows(DadosInvalidosException.class, () -> lojaService.realizarVenda(vendaComNegativo));
         assertEquals(10, lojaService.consultarEstoque(1));
     }
+
+    @Test
+    void deveFalharENaoAlterarEstoqueQuandoSomaDeProdutoRepetidoExcederSaldo() {
+        lojaService.cadastrarProduto(123, new BigDecimal("50.00"));
+        lojaService.entradaEstoque(123, 8);
+
+        VendaRequest request = new VendaRequest(List.of(
+                new ItemVendaRequest(123, 5),
+                new ItemVendaRequest(123, 5)
+        ));
+
+        EstoqueInsuficienteException ex = assertThrows(EstoqueInsuficienteException.class, () -> {
+            lojaService.realizarVenda(request);
+        });
+
+        assertEquals("Estoque insuficiente para o produto 123", ex.getMessage());
+        assertEquals(8, lojaService.consultarEstoque(123));
+    }
 }
