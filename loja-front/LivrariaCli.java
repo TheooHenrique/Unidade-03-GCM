@@ -111,10 +111,20 @@ public class LivrariaCli {
             BigDecimal preco = new BigDecimal(precoStr);
             System.out.print("Tipo do livro [NORMAL / DESTAQUE / IMPORTADO] (Enter para NORMAL): ");
 	    String tipoStr = scanner.nextLine().trim().toUpperCase();
+	    System.out.print("Estoque inicial (Enter para 0): ");
+            String estoqueStr = scanner.nextLine().trim();   
 
-	    String json = tipoStr.isEmpty()
-       		    ? String.format(Locale.US, "{\"codigo\": %d, \"preco\": %.2f}", codigo, preco)
-        	    : String.format(Locale.US, "{\"codigo\": %d, \"preco\": %.2f, \"tipo\": \"%s\"}", codigo, preco, tipoStr);
+            StringBuilder jsonBuilder = new StringBuilder();
+            jsonBuilder.append(String.format(Locale.US, "{\"codigo\": %d, \"preco\": %.2f", codigo, preco));
+            if (!tipoStr.isEmpty()) {
+                jsonBuilder.append(String.format(Locale.US, ", \"tipo\": \"%s\"", tipoStr));
+            }
+            if (!estoqueStr.isEmpty()) {
+                int estoque = Integer.parseInt(estoqueStr);
+                jsonBuilder.append(String.format(Locale.US, ", \"estoque\": %d", estoque));
+            }
+            jsonBuilder.append("}");
+            String json = jsonBuilder.toString();	    
 
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(BASE_URL + "/produto"))
