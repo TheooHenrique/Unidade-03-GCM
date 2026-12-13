@@ -49,7 +49,7 @@ public class LojaController {
 	if (request == null) {
 	    throw new DadosInvalidosException("Corpo da requisição ausente.");
 	}
-	Produto criado = lojaService.cadastrarProduto(request.codigo(), request.preco(), request.tipo());
+	Produto criado = lojaService.cadastrarProduto(request.codigo(), request.preco(), request.tipo(), request.estoque());
 	return ResponseEntity.status(HttpStatus.CREATED).body(criado);
     }
 

@@ -33,20 +33,29 @@ public class LojaService {
         return cadastrarProduto(codigo, preco, TipoProduto.NORMAL);
     }
 
-    // Método principal de 3 parâmetros: assume NORMAL se 'tipo' vier null
+    // Sobrecarga de 3 parâmetros: mantém compatibilidade com testes de Destaque/Importado
     public Produto cadastrarProduto(Integer codigo, BigDecimal preco, TipoProduto tipo) {
+        return cadastrarProduto(codigo, preco, tipo, 0);
+    }
+
+    // Método principal de 4 parâmetros: aceita estoque inicial opcional (>= 0)
+    public Produto cadastrarProduto(Integer codigo, BigDecimal preco, TipoProduto tipo, Integer estoque) {
         if (codigo == null || codigo <= 0) {
             throw new DadosInvalidosException("O código do produto deve ser um inteiro positivo.");
         }
         if (preco == null || preco.compareTo(BigDecimal.ZERO) < 0) {
             throw new DadosInvalidosException("O preço do produto não pode ser negativo.");
         }
+        if (estoque != null && estoque < 0) {
+            throw new DadosInvalidosException("O estoque inicial não pode ser negativo.");
+        }
         if (produtos.containsKey(codigo)) {
             throw new ProdutoJaExisteException("Já existe um produto cadastrado com o código " + codigo + ".");
         }
 
         TipoProduto tipoDefinido = Objects.requireNonNullElse(tipo, TipoProduto.NORMAL);
-        Produto novoProduto = new Produto(codigo, preco, 0, tipoDefinido);
+        int estoqueInicial = (estoque != null) ? estoque : 0;
+        Produto novoProduto = new Produto(codigo, preco, estoqueInicial, tipoDefinido);
         produtos.put(codigo, novoProduto);
         return novoProduto;
     }
