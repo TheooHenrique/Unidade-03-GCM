@@ -193,6 +193,15 @@ jobs:
             -d '{"itens": [{"codigo": 101, "quantidade": 999}]}')
           assert_status "POST /loja/venda (estoque insuficiente)" "409" "$STATUS"
 
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" -X POST "$BASE_URL/loja/venda" \
+            -H "Content-Type: application/json" \
+            -d '{"itens": [{"codigo": 101, "quantidade": 8}, {"codigo": 101, "quantidade": 8}]}')
+          assert_status "POST /loja/venda (produto repetido excedendo estoque)" "409" "$STATUS"
+
+          STATUS=$(curl -s -o "$BODY_FILE" -w "%{http_code}" "$BASE_URL/loja/produto/101/estoque")
+          assert_status "GET /loja/produto/101/estoque inalterado após venda rejeitada" "200" "$STATUS"
+          assert_jq "GET /loja/produto/101/estoque inalterado após venda rejeitada" '.codigo == 101 and .estoque == 13'
+
           echo "Todos os testes de API passaram com sucesso!"
 
       - name: Exibir logs do container em caso de falha
